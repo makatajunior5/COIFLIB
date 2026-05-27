@@ -1,0 +1,9 @@
+email,password,firstname,lastname,role,bio,latitude,longitude,is_online,services
+amina@test.com,Test1234!,Amina,Diallo,hairdresser,"Spécialiste nattes et tresses. Paris 18e.",48.8900,2.3470,true,"Nattes|Tresses|Brushing|Chignon"
+sarah@test.com,Test1234!,Sarah,Moreau,hairdresser,"Coupes tendance et dégradés. Paris 11e.",48.8600,2.3800,true,"Dégradé|Coupe courte|Coupe longue|Couleur"
+leila@test.com,Test1234!,Léila,Benali,hairdresser,"Coloration et balayage. Paris 10e.",48.8760,2.3600,true,"Couleur|Balayage|Brushing|Coupe longue"
+fatou@test.com,Test1234!,Fatou,Sow,hairdresser,"Lissage et soins. Paris 20e.",48.8650,2.3980,false,"Lissage|Brushing|Coupe longue|Chignon"
+client@test.com,Test1234!,Thomas,Bernard,client,,,,
+marie@test.com,Test1234!,Marie,Dupont,client,,,,
+julie@test.com,Test1234!,Julie,Martin,client,,,,
+paul@test.com,Test1234!,Paul,Leroy,client,,,,
