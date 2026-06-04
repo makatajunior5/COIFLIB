@@ -1,7 +1,6 @@
-// app/(main)/profile/page.tsx
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { getSupabaseClient } from '@/lib/supabase/client'
 
@@ -19,7 +18,7 @@ const ALL_SERVICES = [
 ]
 
 export default function ProfilePage() {
-  const { profile, updateProfile, logout, refreshProfile } = useAuth()
+  const { profile, loading, user, updateProfile, logout, refreshProfile } = useAuth()
   const supabase = getSupabaseClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -29,21 +28,30 @@ export default function ProfilePage() {
   const [saveSuccess, setSaveSuccess] = useState(false)
 
   const [form, setForm] = useState({
-    firstname: profile?.firstname ?? '',
-    lastname: profile?.lastname ?? '',
-    bio: profile?.bio ?? '',
+    firstname: '',
+    lastname: '',
+    bio: '',
   })
 
-  const [selectedServices, setSelectedServices] = useState<string[]>(
-    profile?.services?.map((s) => s.id) ?? []
-  )
+  const [selectedServices, setSelectedServices] = useState<string[]>([])
+
+  useEffect(() => {
+    if (profile) {
+      setForm({
+        firstname: profile.firstname,
+        lastname: profile.lastname,
+        bio: profile.bio ?? '',
+      })
+      setSelectedServices(profile.services?.map((s) => s.id) ?? [])
+    }
+  }, [profile])
 
   const handleSave = async () => {
+    if (!profile) return
     setSaving(true)
     await updateProfile({ ...form })
 
-    // Mettre à jour les services si coiffeur
-    if (profile?.role === 'hairdresser') {
+    if (profile.role === 'hairdresser') {
       await supabase.from('user_services').delete().eq('user_id', profile.id)
       if (selectedServices.length > 0) {
         await supabase.from('user_services').insert(
@@ -91,49 +99,60 @@ export default function ProfilePage() {
     )
   }
 
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center pb-24">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-full border-2 border-[var(--gold)] border-t-transparent animate-spin" />
+          <p className="text-stone-500 text-sm">Chargement du profil…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profile && user) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center pb-24 px-6 text-center">
+        <p className="text-cream font-medium mb-2">Profil introuvable</p>
+        <p className="text-stone-500 text-sm mb-6">
+          Votre compte existe mais le profil n&apos;a pas pu être chargé.
+        </p>
+        <button
+          onClick={() => refreshProfile()}
+          className="gradient-gold text-ink font-semibold rounded-xl px-6 py-3"
+        >
+          Réessayer
+        </button>
+      </div>
+    )
+  }
+
   if (!profile) return null
 
   return (
-    <div className="flex-1 pb-24 lg:pb-8 overflow-y-auto">
+    <div className="flex-1 pb-24 lg:pb-8 overflow-y-auto min-h-0">
       <div className="max-w-lg mx-auto px-4 py-6">
-        {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <h1 className="font-display text-3xl font-semibold text-cream">Mon profil</h1>
           {!editing ? (
             <button
-              onClick={() => {
-                setForm({
-                  firstname: profile.firstname,
-                  lastname: profile.lastname,
-                  bio: profile.bio ?? '',
-                })
-                setSelectedServices(profile.services?.map((s) => s.id) ?? [])
-                setEditing(true)
-              }}
+              onClick={() => setEditing(true)}
               className="glass border border-[var(--glass-border)] text-stone-300 text-sm font-medium px-4 py-2 rounded-xl hover:border-[var(--gold)]/30 transition-colors"
             >
               ✏️ Modifier
             </button>
           ) : (
-            <button
-              onClick={() => setEditing(false)}
-              className="text-stone-500 text-sm"
-            >
+            <button onClick={() => setEditing(false)} className="text-stone-500 text-sm">
               Annuler
             </button>
           )}
         </div>
 
-        {/* Avatar */}
         <div className="flex flex-col items-center mb-8">
           <div className="relative mb-3">
             <div className="w-24 h-24 rounded-3xl overflow-hidden bg-ink-soft border-2 border-[var(--gold)]/20">
               {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
+                <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-4xl font-bold text-[var(--gold)]">
                   {profile.firstname[0]}
@@ -179,7 +198,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Form */}
         <div className="space-y-5">
           {editing ? (
             <>
@@ -221,7 +239,6 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {/* Services (hairdresser only) */}
               {profile.role === 'hairdresser' && (
                 <div>
                   <label className="block text-xs text-stone-500 uppercase tracking-wide mb-3">
@@ -233,6 +250,7 @@ export default function ProfilePage() {
                       return (
                         <button
                           key={s.id}
+                          type="button"
                           onClick={() => toggleService(s.id)}
                           className={`chip px-4 py-2 rounded-full text-sm border transition-all ${
                             active
@@ -257,7 +275,6 @@ export default function ProfilePage() {
               </button>
             </>
           ) : (
-            /* Vue lecture */
             <>
               <div className="glass rounded-2xl p-5 space-y-4">
                 <div>
@@ -272,9 +289,7 @@ export default function ProfilePage() {
                 )}
                 {profile.latitude && (
                   <div>
-                    <p className="text-xs text-stone-500 uppercase tracking-wide mb-1">
-                      Position
-                    </p>
+                    <p className="text-xs text-stone-500 uppercase tracking-wide mb-1">Position</p>
                     <p className="text-cream text-sm">
                       📍 {profile.latitude.toFixed(4)}°, {profile.longitude!.toFixed(4)}°
                     </p>
@@ -282,12 +297,9 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              {/* Services actuels */}
               {profile.role === 'hairdresser' && profile.services && profile.services.length > 0 && (
                 <div className="glass rounded-2xl p-5">
-                  <p className="text-xs text-stone-500 uppercase tracking-wide mb-3">
-                    Spécialités
-                  </p>
+                  <p className="text-xs text-stone-500 uppercase tracking-wide mb-3">Spécialités</p>
                   <div className="flex flex-wrap gap-2">
                     {profile.services.map((s) => (
                       <span
@@ -309,7 +321,6 @@ export default function ProfilePage() {
             </>
           )}
 
-          {/* Membre depuis */}
           <div className="text-center">
             <p className="text-xs text-stone-600">
               Membre depuis{' '}
@@ -320,7 +331,6 @@ export default function ProfilePage() {
             </p>
           </div>
 
-          {/* Déconnexion */}
           <button
             onClick={logout}
             className="w-full bg-red-500/10 border border-red-500/20 text-red-400 font-medium rounded-2xl py-3.5 active:scale-95 transition-all"

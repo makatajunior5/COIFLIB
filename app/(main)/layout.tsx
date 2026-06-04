@@ -7,12 +7,14 @@ import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 
 const NAV_ITEMS_CLIENT = [
+  { href: '/home', icon: '🏠', label: 'Accueil' },
   { href: '/map', icon: '🗺️', label: 'Carte' },
   { href: '/bookings', icon: '📅', label: 'Réservations' },
   { href: '/profile', icon: '👤', label: 'Profil' },
 ]
 
 const NAV_ITEMS_HAIRDRESSER = [
+  { href: '/home', icon: '🏠', label: 'Accueil' },
   { href: '/map', icon: '🗺️', label: 'Carte' },
   { href: '/dashboard', icon: '📋', label: 'Dashboard' },
   { href: '/bookings', icon: '📅', label: 'Bookings' },

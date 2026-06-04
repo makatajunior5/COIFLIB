@@ -1,7 +1,7 @@
 // app/(main)/map/page.tsx
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { useAuth } from '@/hooks/useAuth'
 import { useGeolocation } from '@/hooks/index'
@@ -48,8 +48,32 @@ export default function MapPage() {
 
   // All services for filters
   const [services, setServices] = useState<Service[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
 
   const supabase = getSupabaseClient()
+
+  const filteredHairdressers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return hairdressers
+    return hairdressers.filter((h) => {
+      const fullName = `${h.firstname} ${h.lastname}`.toLowerCase()
+      return (
+        fullName.includes(q) ||
+        h.firstname.toLowerCase().includes(q) ||
+        h.bio?.toLowerCase().includes(q) ||
+        h.services.some((s) => s.name.toLowerCase().includes(q))
+      )
+    })
+  }, [hairdressers, searchQuery])
+
+  const closeSheet = () => {
+    setSheetOpen(false)
+    setSheetMode('mini')
+    setSelectedHairdresser(null)
+    setSelectedSlot(null)
+    setBookingNote('')
+    setBookingSuccess(false)
+  }
 
   // Charger les services
   useEffect(() => {
@@ -161,7 +185,7 @@ export default function MapPage() {
 
     const mapboxgl = mapboxglRef.current
 
-    const currentIds = new Set(hairdressers.map((h) => h.id))
+    const currentIds = new Set(filteredHairdressers.map((h) => h.id))
 
     // Supprimer les anciens marqueurs
     markers.current.forEach((marker, id) => {
@@ -172,7 +196,7 @@ export default function MapPage() {
     })
 
     // Ajouter ou mettre à jour les marqueurs
-    hairdressers.forEach((hairdresser) => {
+    filteredHairdressers.forEach((hairdresser) => {
       if (!hairdresser.latitude || !hairdresser.longitude) return
 
       const existing = markers.current.get(hairdresser.id)
@@ -237,7 +261,33 @@ export default function MapPage() {
 
       markers.current.set(hairdresser.id, marker)
     })
-  }, [hairdressers, mapReady])
+  }, [filteredHairdressers, mapReady])
+
+  const geocodePlace = async (query: string) => {
+    if (!MAPBOX_TOKEN || !map.current) return
+    try {
+      const res = await fetch(
+        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&country=fr&limit=1&language=fr`
+      )
+      const data = await res.json()
+      const feature = data.features?.[0]
+      if (feature?.center) {
+        map.current.flyTo({
+          center: feature.center as [number, number],
+          zoom: 13,
+          duration: 1500,
+        })
+      }
+    } catch (e) {
+      console.warn('Geocoding failed:', e)
+    }
+  }
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = searchQuery.trim()
+    if (q) void geocodePlace(q)
+  }
 
   const fetchAvailabilities = async (hairdresserId: string) => {
     const { data } = await supabase
@@ -308,18 +358,40 @@ export default function MapPage() {
       {/* HEADER STICKY avec filtres */}
       <div className="absolute top-0 inset-x-0 z-30 safe-top">
         <div className="px-4 pt-3 pb-2">
-          {/* Barre de recherche / titre */}
-          <div className="glass-dark rounded-2xl px-4 py-3 flex items-center gap-3 mb-3">
+          <form onSubmit={handleSearchSubmit} className="glass-dark rounded-2xl px-4 py-3 flex items-center gap-3 mb-2">
             <span className="text-lg">🔍</span>
-            <p className="text-stone-300 text-sm flex-1">
-              {hairdressers.length} coiffeur{hairdressers.length !== 1 ? 's' : ''} disponible
-              {hairdressers.length !== 1 ? 's' : ''}
-              {position ? ' près de vous' : ''}
-            </p>
-            {loading && (
-              <div className="w-4 h-4 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Coiffeur, prestation ou ville…"
+              className="flex-1 bg-transparent text-cream text-sm placeholder-stone-500 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-stone-500 hover:text-cream text-sm px-1"
+                aria-label="Effacer"
+              >
+                ✕
+              </button>
             )}
-          </div>
+            <button
+              type="submit"
+              className="text-xs font-semibold text-[var(--gold-light)] px-2 py-1 rounded-lg hover:bg-white/5"
+            >
+              OK
+            </button>
+          </form>
+          <p className="text-stone-500 text-xs px-1 mb-3">
+            {filteredHairdressers.length} coiffeur{filteredHairdressers.length !== 1 ? 's' : ''}
+            {searchQuery ? ' trouvé(s)' : ' disponible(s)'}
+            {position && !searchQuery ? ' près de vous' : ''}
+            {loading && (
+              <span className="inline-block ml-2 w-3 h-3 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin align-middle" />
+            )}
+          </p>
 
           {/* Chips de filtres */}
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -357,13 +429,7 @@ export default function MapPage() {
       {sheetOpen && selectedHairdresser && (
         <>
           {/* Backdrop */}
-          <div
-            className="absolute inset-0 z-40"
-            onClick={() => {
-              if (sheetMode === 'full') setSheetMode('mini')
-              else setSheetOpen(false)
-            }}
-          />
+          <div className="absolute inset-0 z-40 bg-black/40" onClick={closeSheet} />
 
           {/* Sheet */}
           <div
@@ -372,13 +438,30 @@ export default function MapPage() {
             }`}
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 16px) + 72px)' }}
           >
-            {/* Handle */}
-            <div className="flex justify-center pt-3 pb-2">
+            <div className="flex items-center justify-between px-5 pt-3 pb-1">
+              {sheetMode === 'full' ? (
+                <button
+                  type="button"
+                  onClick={() => setSheetMode('mini')}
+                  className="text-stone-400 hover:text-cream text-sm font-medium flex items-center gap-1"
+                >
+                  ← Retour
+                </button>
+              ) : (
+                <div className="w-16" />
+              )}
               <div className="w-10 h-1 bg-stone-600 rounded-full" />
+              <button
+                type="button"
+                onClick={closeSheet}
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-ink-soft text-stone-400 hover:text-cream hover:bg-stone-800 transition-colors"
+                aria-label="Fermer"
+              >
+                ✕
+              </button>
             </div>
 
             <div className="overflow-y-auto h-full px-5">
-              {/* Profil */}
               <div className="flex items-center gap-4 mb-5">
                 <div className="relative">
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-ink-soft">
@@ -468,7 +551,7 @@ export default function MapPage() {
                         Vous serez notifié·e dès qu'elle répond.
                       </p>
                       <button
-                        onClick={() => setSheetOpen(false)}
+                        onClick={closeSheet}
                         className="mt-6 glass border border-[var(--glass-border)] text-stone-300 font-medium rounded-xl px-6 py-3"
                       >
                         Fermer

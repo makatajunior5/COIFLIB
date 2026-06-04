@@ -53,7 +53,12 @@ export async function middleware(request: NextRequest) {
   // Déjà connecté → carte (sauf reconnexion explicite avec un autre compte)
   const reconnect = request.nextUrl.searchParams.get('reconnect') === '1'
   if (user && (pathname === '/login' || pathname === '/register') && !reconnect) {
-    return NextResponse.redirect(new URL('/map', request.url))
+    return NextResponse.redirect(new URL('/home', request.url))
+  }
+
+  // Accueil public : les connectés vont vers /home
+  if (user && pathname === '/') {
+    return NextResponse.redirect(new URL('/home', request.url))
   }
 
   // Vérifier le rôle pour les routes coiffeur

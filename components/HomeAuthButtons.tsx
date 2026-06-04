@@ -19,10 +19,10 @@ export function HomeAuthButtons() {
     return (
       <div className="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
         <Link
-          href="/map"
+          href="/home"
           className="flex-1 gradient-gold text-ink font-semibold rounded-2xl py-4 text-center active:scale-95 transition-all glow-gold"
         >
-          Continuer vers la carte →
+          Accéder à l&apos;app →
         </Link>
         <button
           type="button"

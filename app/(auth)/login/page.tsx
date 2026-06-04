@@ -61,7 +61,7 @@ export default function LoginPage() {
       )
       setLoading(false)
     } else {
-      router.push('/map')
+      router.push('/home')
     }
   }
 

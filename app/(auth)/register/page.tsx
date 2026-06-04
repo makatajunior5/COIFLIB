@@ -40,7 +40,7 @@ export default function RegisterPage() {
       )
       setLoading(false)
     } else {
-      router.push('/map')
+      router.push('/home')
     }
   }
 
